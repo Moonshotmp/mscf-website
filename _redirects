@@ -5,3 +5,6 @@
 # Coach-shareable short link for 24/7 key fob signup (Tom, 2026-11-05): pick plan → sign agreement → pay
 /keyfob   /fob/#pricing   302
 /fob/sign /fob/#pricing   302
+
+# Guest of a member signs the fob agreement with guest pass terms, no plan or payment (Tom, 2026-11-20)
+/guestpass   /fob/waiver.html?guest=1   302

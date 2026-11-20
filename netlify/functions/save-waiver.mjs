@@ -1,12 +1,13 @@
 import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
-import { notifyCashSignup } from './_shared/fob-email.mjs';
+import { notifyCashSignup, notifyGuestWaiver } from './_shared/fob-email.mjs';
 
 const VALID_TIERS = ['class-fob', 'fob-only'];
 const VALID_PEOPLE = ['solo', 'couple'];
 const VALID_INTERVALS = ['monthly', 'annual'];
 const VALID_MODES = ['founder', 'presale', 'regular'];
-const VALID_PAYMENTS = ['card', 'cash'];
+// 'guest' = a member's short-term guest signing the agreement; no plan, no payment here.
+const VALID_PAYMENTS = ['card', 'cash', 'guest'];
 
 const REQUIRED_MEMBER_FIELDS = [
   'full_name', 'dob', 'email', 'phone',
@@ -51,6 +52,9 @@ export default async (req) => {
   for (const f of REQUIRED_MEMBER_FIELDS) {
     if (!member[f] || String(member[f]).trim() === '') return bad(`Missing required field: ${f}`);
   }
+  if (payment === 'guest' && (!member.host_member || String(member.host_member).trim() === '')) {
+    return bad('Missing required field: host_member');
+  }
   for (const a of REQUIRED_ACK) {
     if (!member[a]) return bad(`Missing acknowledgment: ${a}`);
   }
@@ -75,7 +79,8 @@ export default async (req) => {
 
   const record = {
     waiver_id,
-    tier, people, interval, mode, price_usd,
+    tier, people, interval, mode,
+    price_usd: payment === 'guest' ? 0 : price_usd,
     payment,
     member,
     signed_at: signed_at || new Date().toISOString(),
@@ -89,7 +94,8 @@ export default async (req) => {
     ip,
     // card: Stripe webhook flips to 'paid'. cash: stays 'pending_cash' until the team collects; the
     // notify email below is the collection reminder.
-    status: payment === 'cash' ? 'pending_cash' : 'pending_payment',
+    // guest: 'guest_pass', never billed here.
+    status: payment === 'guest' ? 'guest_pass' : payment === 'cash' ? 'pending_cash' : 'pending_payment',
     stripe_session_id: null,
     paid_at: null,
     received_at: new Date().toISOString()
@@ -100,6 +106,7 @@ export default async (req) => {
     await store.setJSON(waiver_id, record);
     console.log(`[waiver:saved] id=${waiver_id} tier=${tier} people=${people} mode=${mode} payment=${payment} email=${member.email}`);
     if (payment === 'cash') await notifyCashSignup(record);
+    if (payment === 'guest') await notifyGuestWaiver(record);
     return new Response(JSON.stringify({ waiver_id }), {
       headers: { 'Content-Type': 'application/json' }
     });

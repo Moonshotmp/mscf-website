@@ -41,7 +41,7 @@
         <p class="text-xl text-brand-gold font-heading uppercase tracking-wider mb-2">Welcome to the Moonshot 24/7 Crew</p>
         <p class="text-brand-gray mb-10 max-w-xl mx-auto text-lg" id="success-lede">Your payment was successful and your waiver is on file. A receipt is on its way to your inbox.</p>
 
-        <div class="bg-brand-slate/40 border border-brand-gold/30 rounded-xl p-8 text-left mb-8">
+        <div id="next-steps" class="bg-brand-slate/40 border border-brand-gold/30 rounded-xl p-8 text-left mb-8">
             <h2 class="text-xl font-bold text-brand-light font-heading uppercase tracking-wider mb-4">What Happens Next</h2>
             <ol class="space-y-4 text-brand-light">
                 <li class="flex gap-4">
@@ -71,6 +71,14 @@
     </main>
 
     <script>
+        // Guests of a member (/guestpass): waiver recorded, no plan and no payment here.
+        (function () {
+            if (new URLSearchParams(location.search).get('paid') !== 'guest') return;
+            document.querySelector('main h1').textContent = "You're Set.";
+            document.querySelector('main h1').nextElementSibling.textContent = 'Guest waiver signed';
+            document.getElementById('success-lede').textContent = 'Your signed waiver is on file with Moonshot CrossFit. Nothing else to do here. Enjoy your visit.';
+            document.getElementById('next-steps').classList.add('hidden');
+        })();
         // Cash signers: agreement recorded, money not collected yet.
         (function () {
             const q = new URLSearchParams(location.search);

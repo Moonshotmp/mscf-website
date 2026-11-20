@@ -42,8 +42,8 @@
     <main class="max-w-3xl mx-auto px-6 py-12 md:py-16">
         <a href="/fob/" class="text-brand-gold hover:underline text-sm font-heading uppercase tracking-wide">← Back to Pricing</a>
 
-        <h1 class="text-3xl md:text-4xl font-bold text-brand-light mt-4 mb-2 font-heading uppercase">Waiver & Sign-Up</h1>
-        <p class="text-brand-gray mb-8">Sign the waiver and confirm your details. You'll be taken to secure checkout next.</p>
+        <h1 id="page-title" class="text-3xl md:text-4xl font-bold text-brand-light mt-4 mb-2 font-heading uppercase">Waiver & Sign-Up</h1>
+        <p id="page-lede" class="text-brand-gray mb-8">Sign the waiver and confirm your details. You'll be taken to secure checkout next.</p>
 
         <!-- Big error banner — scrolls into view, impossible to miss -->
         <div id="error-banner" class="hidden">
@@ -58,7 +58,7 @@
                     <h2 class="text-xl font-bold text-brand-light font-heading" id="summary-tier">Class + Fob • Solo</h2>
                     <p class="text-brand-gray text-sm mt-1" id="summary-desc">Annual membership</p>
                 </div>
-                <div class="text-right">
+                <div class="text-right" id="summary-price-block">
                     <div class="text-3xl font-bold text-brand-light font-heading" id="summary-price">$700</div>
                     <div class="text-brand-gray text-sm" id="summary-interval">/ year</div>
                 </div>
@@ -81,7 +81,9 @@
                         <div><label class="form-label">State *</label><input class="form-input" name="state" value="IL" required></div>
                         <div><label class="form-label">Zip *</label><input class="form-input" name="zip" required></div>
                     </div>
-                    <div><label class="form-label">Existing Wodify Email</label><input class="form-input" name="wodify_email" type="email" placeholder="If different from above"></div>
+                    <div id="wodify-row"><label class="form-label">Existing Wodify Email</label><input class="form-input" name="wodify_email" type="email" placeholder="If different from above"></div>
+                    <!-- Guest pass only (?guest=1): the member this guest is visiting -->
+                    <div id="guest-host-row" class="hidden"><label class="form-label">Member You're Visiting *</label><input class="form-input" name="host_member" placeholder="Their full name"></div>
                     <div><label class="form-label">Emergency Contact Name *</label><input class="form-input" name="emergency_name" required></div>
                     <div><label class="form-label">Emergency Contact Phone *</label><input class="form-input" name="emergency_phone" type="tel" required></div>
                 </div>
@@ -109,6 +111,11 @@
                 <p class="text-brand-gray text-sm mb-4">Read in full. By signing below you agree to be legally bound. Each person who receives a fob must sign; one signed Agreement corresponds to one issued fob.</p>
 
                 <div class="waiver-box mb-4" tabindex="0" id="agreement-text">
+                    <!-- Guest pass only (?guest=1). Hidden for members, so it is not part of the text they sign or its hash. -->
+                    <div id="guest-clause" class="hidden">
+                        <h4>Guest Pass Terms</h4>
+                        <p><strong>I am signing as a short-term guest of a current Moonshot CrossFit member.</strong> Sections 1 through 8, 10 and 11 of this Agreement apply to me in full for every visit, whether I enter with my host member or on a fob issued to me. Section 9 applies to me only as follows: my access is temporary, ends on the date set by Moonshot CrossFit, and does not renew; I am not enrolled in a subscription and no payment method of mine is on file; my guest pass fee is paid to Moonshot CrossFit by me or by my host member. Any fob issued to me is returned at the end of my visit, and the $50 replacement fee in §7 is payable by me if it is lost.</p>
+                    </div>
                     <h4>Three-Day Right of Cancellation (815 ILCS 645/6)</h4>
                     <p><strong>YOU, THE BUYER, MAY CANCEL THIS AGREEMENT AT ANY TIME PRIOR TO MIDNIGHT OF THE THIRD BUSINESS DAY AFTER THE DATE YOU SIGN THIS AGREEMENT. SEE THE NOTICE OF CANCELLATION AT THE END OF THIS AGREEMENT FOR AN EXPLANATION OF THIS RIGHT.</strong></p>
                     <p>To cancel, deliver written notice to Moonshot CrossFit at 542 Busse Hwy, Park Ridge, IL 60068, or by email to <strong>info@moonshotcrossfit.com</strong>. Upon timely cancellation, you will receive a full refund within ten (10) business days.</p>
@@ -219,7 +226,7 @@
             </div>
 
             <!-- Payment method -->
-            <div class="bg-brand-slate/30 border border-brand-gray/20 rounded-xl p-6">
+            <div id="payment-section" class="bg-brand-slate/30 border border-brand-gray/20 rounded-xl p-6">
                 <h3 class="text-lg font-bold text-brand-light font-heading uppercase tracking-wider mb-4">How You'll Pay</h3>
                 <div class="space-y-2">
                     <label class="checkbox-row"><input type="radio" name="payment" value="card" checked><span class="text-brand-light text-sm"><strong>Card</strong> — secure Stripe checkout next, auto-renews. You're done in one step.</span></label>
@@ -243,9 +250,12 @@
     <script>
         // ─── Parse incoming params ───────────────────────────────────
         const params = new URLSearchParams(window.location.search);
-        const tier = params.get('tier');           // 'class-fob' | 'fob-only'
-        const people = params.get('people');       // 'solo' | 'couple'
-        const interval = params.get('interval');   // 'monthly' | 'annual'
+        // Guest pass (?guest=1, short link /guestpass): a member's short-term guest signs the same
+        // agreement with no plan and no payment here. Tom, 2026-11-20 (member's visiting dad).
+        const isGuest = params.get('guest') === '1';
+        const tier = isGuest ? 'fob-only' : params.get('tier');           // 'class-fob' | 'fob-only'
+        const people = isGuest ? 'solo' : params.get('people');           // 'solo' | 'couple'
+        const interval = isGuest ? 'monthly' : params.get('interval');    // 'monthly' | 'annual'
         const testToken = params.get('test') || '';
         const isTestMode = testToken.length > 0;
 
@@ -269,7 +279,7 @@
         }
 
         const effectiveMode = 'regular';
-        const fullPrice = PRICES[people][tier][interval];
+        const fullPrice = isGuest ? 0 : PRICES[people][tier][interval];
         const displayPrice = isTestMode ? 1 : fullPrice;
         const intervalLabel = interval === 'annual' ? '/ year' : '/ month';
 
@@ -288,6 +298,22 @@
             summaryDescEl.textContent = 'Billed monthly. Cancel anytime.';
         }
         document.getElementById('summary-interval').textContent = intervalLabel;
+
+        if (isGuest) {
+            document.title = 'Guest Waiver | Moonshot CrossFit Key Fob';
+            document.getElementById('page-title').textContent = 'Guest Waiver';
+            document.getElementById('page-lede').textContent = 'Fill in your details and sign. Takes about two minutes. Nothing to pay here.';
+            document.getElementById('summary-mode').textContent = 'Guest Pass';
+            document.getElementById('summary-tier').textContent = '24/7 Key Fob • Guest of a Member';
+            summaryDescEl.textContent = 'Short-term access. No subscription and no card.';
+            document.getElementById('summary-price-block').classList.add('hidden');
+            document.getElementById('payment-section').classList.add('hidden');
+            document.getElementById('wodify-row').classList.add('hidden');
+            document.getElementById('guest-host-row').classList.remove('hidden');
+            document.querySelector('[name="host_member"]').required = true;
+            document.getElementById('guest-clause').classList.remove('hidden');
+            document.querySelector('.form-input[name="state"]').value = '';
+        }
 
         // Show couple section
         if (people === 'couple') {
@@ -360,8 +386,12 @@
 
         // ─── Payment method (card → Stripe, cash → sign only, team collects) ──
         document.getElementById('cash-amount').textContent = '$' + displayPrice.toLocaleString() + ' ' + intervalLabel;
-        const paymentChoice = () => document.querySelector('input[name="payment"]:checked')?.value || 'card';
-        const submitLabel = () => paymentChoice() === 'cash' ? 'Sign Agreement →' : 'Continue to Secure Checkout →';
+        const paymentChoice = () => isGuest ? 'guest' : (document.querySelector('input[name="payment"]:checked')?.value || 'card');
+        const submitLabel = () => isGuest ? 'Sign Waiver →' : paymentChoice() === 'cash' ? 'Sign Agreement →' : 'Continue to Secure Checkout →';
+        if (isGuest) {
+            document.getElementById('submit-btn').textContent = submitLabel();
+            document.getElementById('submit-note').textContent = 'No payment here. We\'ll record your signed waiver and let the gym know.';
+        }
         document.querySelectorAll('input[name="payment"]').forEach(r => r.addEventListener('change', () => {
             document.getElementById('submit-btn').textContent = submitLabel();
             document.getElementById('submit-note').textContent = paymentChoice() === 'cash'
@@ -436,6 +466,12 @@
                 });
                 if (!waiverRes.ok) throw new Error('Failed to save waiver');
                 const { waiver_id } = await waiverRes.json();
+
+                // Guest pass: signed and recorded, nothing to pay here. The team gets an email.
+                if (payment === 'guest') {
+                    window.location.href = '/fob/success.html?paid=guest';
+                    return;
+                }
 
                 // Cash: signed and recorded, no Stripe. The team gets the collection email.
                 if (payment === 'cash') {

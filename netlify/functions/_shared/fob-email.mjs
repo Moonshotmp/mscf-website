@@ -107,3 +107,40 @@ ${member.member2_full_name ? `<tr><td style="padding:8px 0;color:#666;">Second m
 
   await notifyTeam({ from: FOB_NOTIFY_FROM, to: FOB_NOTIFY_TO, subject, text, html });
 }
+
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Fired by save-waiver when a member's short-term guest signs the agreement (/guestpass).
+// No plan and no payment on the site; the pass fee is settled with the gym directly.
+export async function notifyGuestWaiver(waiver) {
+  const m = waiver.member || {};
+  const subject = `Guest waiver signed: ${m.full_name} (guest of ${m.host_member})`;
+  const text = `A guest signed the 24/7 Key Fob agreement with the guest pass terms.
+
+Guest: ${m.full_name} <${m.email}>
+  Guest of: ${m.host_member}
+  Phone: ${m.phone || '?'}
+  Address: ${m.address || ''}, ${m.city || ''}, ${m.state || ''} ${m.zip || ''}
+  DOB: ${m.dob || '?'}
+  Emergency: ${m.emergency_name || '?'} <${m.emergency_phone || '?'}>
+
+Nothing was charged on the site. Confirm the pass fee came in before giving access.
+
+Waiver record ID: ${waiver.waiver_id}
+Agreement version: ${waiver.waiver_version}
+IP at signing: ${waiver.ip}
+Signed at: ${waiver.signed_at}
+`;
+  const html = `<!DOCTYPE html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.6;color:#101921;max-width:640px;margin:0 auto;padding:20px;">
+<div style="background:#ecfdf5;border:2px solid #059669;border-radius:8px;padding:12px 16px;margin-bottom:20px;color:#065f46;font-weight:600;">Guest waiver signed. Nothing was charged on the site; confirm the pass fee came in before giving access.</div>
+<p style="font-size:18px;margin:0 0 4px;"><strong>${esc(m.full_name)}</strong> &lt;${esc(m.email)}&gt;</p>
+<p style="color:#666;margin:0 0 24px;">Guest of <strong>${esc(m.host_member)}</strong> · ${esc(m.phone)}</p>
+<table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+<tr><td style="padding:8px 0;color:#666;width:140px;">Address</td><td style="padding:8px 0;">${esc(m.address)}, ${esc(m.city)}, ${esc(m.state)} ${esc(m.zip)}</td></tr>
+<tr><td style="padding:8px 0;color:#666;">DOB</td><td style="padding:8px 0;">${esc(m.dob)}</td></tr>
+<tr><td style="padding:8px 0;color:#666;">Emergency</td><td style="padding:8px 0;">${esc(m.emergency_name)} &lt;${esc(m.emergency_phone)}&gt;</td></tr>
+</table>
+<p style="font-size:13px;color:#888;">Waiver: <code>${esc(waiver.waiver_id)}</code> · Agreement ${esc(waiver.waiver_version)} · signed ${esc(waiver.signed_at)} from ${esc(waiver.ip)}</p>
+</body></html>`;
+  await notifyTeam({ from: FOB_NOTIFY_FROM, to: FOB_NOTIFY_TO, subject, text, html });
+}
